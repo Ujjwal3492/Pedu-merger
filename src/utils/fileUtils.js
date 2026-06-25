@@ -12,7 +12,7 @@ export const readEntries = async (item, parentPath = '') => {
     if (entry.isFile) {
       const file = await new Promise((resolve) => entry.file(resolve));
       // Store the folder name as the immediate parent path
-      const folderMatch = currentPath.match(/([^\/]+)\/?$/);
+      const folderMatch = currentPath.match(/([^/]+)\/?$/);
       const folderName = folderMatch ? folderMatch[1] : 'Root';
       
       files.push({

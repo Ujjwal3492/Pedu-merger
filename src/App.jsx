@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   DndContext, 
   DragOverlay, 
@@ -13,7 +13,10 @@ import { get, set } from 'idb-keyval';
 import { handleDataTransfer, handleFileInput } from './utils/fileUtils';
 import { FolderView } from './components/FolderView';
 import { MergeBoard } from './components/MergeBoard';
-import { UploadCloud } from 'lucide-react';
+import { Dashboard } from './components/Dashboard';
+import { RestructureBoard } from './components/RestructureBoard';
+import { UploadCloud, ArrowLeft } from 'lucide-react';
+import { Routes, Route, Link } from 'react-router-dom';
 
 function App() {
   const [sourceFiles, setSourceFiles] = useState([]);
@@ -186,42 +189,70 @@ function App() {
         </p>
       </div>
 
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCorners}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-      >
-        <div className="dashboard-layout">
-          <div className="glass-panel p-6" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <h1 className="font-bold" style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>
-              <span className="text-gradient">Source Folders</span>
-            </h1>
-            <FolderView 
-              files={sourceFiles} 
-              onRemoveFolder={handleRemoveFolder}
-              onAddAllToMerge={handleAddAllToMerge}
-              onFilesSelected={handleFilesSelected}
-            />
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/merge" element={
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100%' }}>
+            <Link 
+              to="/"
+              className="btn-back-red" 
+            >
+              <ArrowLeft size={18} />
+              Back
+            </Link>
+
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCorners}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+            >
+              <div className="dashboard-layout" style={{ height: 'calc(100vh - 100px)' }}>
+                <div className="glass-panel p-6" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                  <h1 className="font-bold" style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>
+                    <span className="text-gradient">Source Folders</span>
+                  </h1>
+                  <FolderView 
+                    files={sourceFiles} 
+                    onRemoveFolder={handleRemoveFolder}
+                    onAddAllToMerge={handleAddAllToMerge}
+                    onFilesSelected={handleFilesSelected}
+                  />
+                </div>
+
+                <MergeBoard 
+                  files={mergedFiles} 
+                  setFiles={setMergedFiles} 
+                  sourceFiles={sourceFiles} 
+                  mergeHistory={mergeHistory}
+                  setMergeHistory={setMergeHistory}
+                />
+              </div>
+
+              <DragOverlay>
+                {activeDragItem ? (
+                  <div className="file-item glass-card" style={{ opacity: 0.85, transform: 'scale(1.03)' }}>
+                    <span className="font-medium">{activeDragItem.name}</span>
+                  </div>
+                ) : null}
+              </DragOverlay>
+            </DndContext>
           </div>
-
-          <MergeBoard 
-            files={mergedFiles} 
-            setFiles={setMergedFiles} 
-            sourceFiles={sourceFiles} 
-            mergeHistory={mergeHistory}
-            setMergeHistory={setMergeHistory}
-          />
-        </div>
-
-        <DragOverlay>
-          {activeDragItem ? (
-            <div className="file-item glass-card" style={{ opacity: 0.85, transform: 'scale(1.03)' }}>
-              <span className="font-medium">{activeDragItem.name}</span>
-            </div>
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+        } />
+        
+        <Route path="/restructure" element={
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100%' }}>
+            <Link 
+              to="/"
+              className="btn-back-red" 
+            >
+              <ArrowLeft size={18} />
+              Back
+            </Link>
+            <RestructureBoard />
+          </div>
+        } />
+      </Routes>
     </>
   );
 }
