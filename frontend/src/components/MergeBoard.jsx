@@ -2,13 +2,13 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { PDFDocument } from 'pdf-lib';
 import { 
-  FileText, GripVertical, Trash2,
-  Combine, Search, CheckCircle, AlertCircle, Loader2, History, ChevronDown
+  FileText, GripVertical, Trash2, FolderPlus,
+  Combine, Search, CheckCircle, AlertCircle, History, ChevronDown
 } from 'lucide-react';
+import { MergeWizardModal } from './MergeWizardModal';
 
-const SortableMergedItem = ({ file, index, onRemove }) => {
+const SortableMergedItem = ({ file, index, onRemove, onTitleChange }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: file.id,
     data: { file, source: 'merged' }
@@ -20,6 +20,36 @@ const SortableMergedItem = ({ file, index, onRemove }) => {
     opacity: isDragging ? 0.5 : 1,
     zIndex: isDragging ? 999 : 1,
   };
+
+  if (file.isSectionDivider) {
+    return (
+      <div ref={setNodeRef} style={combinedStyle} className="section-divider glass-card">
+        <div {...attributes} {...listeners} style={{ display: 'flex', alignItems: 'center', cursor: 'grab', padding: '0.25rem' }}>
+          <GripVertical className="file-item-icon" size={16} />
+        </div>
+        <div className="section-divider-content" style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span className="badge" style={{ background: 'var(--accent-primary)', color: 'white' }}>Section</span>
+          <input 
+            type="text" 
+            value={file.title} 
+            onChange={(e) => onTitleChange(file.id, e.target.value)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+            className="section-title-input"
+            placeholder="Section Name"
+            style={{ 
+              background: 'rgba(255,255,255,0.1)', border: '1px solid var(--border-light)', 
+              color: 'var(--text-primary)', padding: '4px 8px', borderRadius: '4px', flex: 1,
+              fontWeight: 'bold'
+            }}
+          />
+        </div>
+        <button className="btn-icon" onClick={() => onRemove(file.id)} style={{ color: 'var(--danger)', marginLeft: '8px' }}>
+          <Trash2 size={16} />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div ref={setNodeRef} style={combinedStyle} className="file-item glass-card">
@@ -42,12 +72,11 @@ const SortableMergedItem = ({ file, index, onRemove }) => {
   );
 };
 
-export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], setMergeHistory }) => {
+export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], setMergeHistory, metadata, indexOffset }) => {
   const [searchInput, setSearchInput] = useState('');
   const [inputStatus, setInputStatus] = useState(null); // null | 'success' | 'error' | 'duplicate'
   const [statusMessage, setStatusMessage] = useState('');
-  const [isMerging, setIsMerging] = useState(false);
-  const [mergeProgress, setMergeProgress] = useState('');
+  const [isMergeWizardOpen, setIsMergeWizardOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const inputRef = useRef(null);
   const statusTimeoutRef = useRef(null);
@@ -140,62 +169,28 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
     setFiles([]);
   };
 
-  const handleMergePdf = async () => {
-    if (files.length === 0) return;
+  const handleAddSection = () => {
+    const newSection = {
+      id: crypto.randomUUID(),
+      isSectionDivider: true,
+      title: 'New Section'
+    };
+    setFiles(prev => [...prev, newSection]);
+    showStatus('success', 'Added Section');
+  };
 
-    const pdfFiles = files.filter(f => f.name.toLowerCase().endsWith('.pdf'));
+  const handleTitleChange = (id, newTitle) => {
+    setFiles(prev => prev.map(f => f.id === id ? { ...f, title: newTitle } : f));
+  };
+
+  const handleOpenMergeWizard = () => {
+    if (files.length === 0) return;
+    const pdfFiles = files.filter(f => f.name?.toLowerCase().endsWith('.pdf'));
     if (pdfFiles.length === 0) {
       showStatus('error', 'No PDF files in the merged list');
       return;
     }
-
-    setIsMerging(true);
-    setMergeProgress(`Merging 0 / ${pdfFiles.length} PDFs...`);
-
-    try {
-      const mergedPdf = await PDFDocument.create();
-
-      for (let i = 0; i < pdfFiles.length; i++) {
-        setMergeProgress(`Merging ${i + 1} / ${pdfFiles.length} PDFs...`);
-        const fileBytes = await pdfFiles[i].fileObj.arrayBuffer();
-        const pdf = await PDFDocument.load(fileBytes, { ignoreEncryption: true });
-        const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
-        copiedPages.forEach((page) => mergedPdf.addPage(page));
-      }
-
-      const mergedBytes = await mergedPdf.save();
-      const blob = new Blob([mergedBytes], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'merged-output.pdf';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      // Save to merge history
-      if (setMergeHistory) {
-        setMergeHistory(prev => [
-          {
-            id: crypto.randomUUID(),
-            timestamp: Date.now(),
-            files: pdfFiles.map(f => f.name)
-          },
-          ...prev
-        ]);
-      }
-
-      setMergeProgress('');
-      showStatus('success', `Merged ${pdfFiles.length} PDFs successfully!`);
-    } catch (err) {
-      console.error('PDF merge error:', err);
-      showStatus('error', 'Failed to merge PDFs. Check console for details.');
-      setMergeProgress('');
-    } finally {
-      setIsMerging(false);
-    }
+    setIsMergeWizardOpen(true);
   };
 
   const statusColor = inputStatus === 'success' ? 'var(--success)' 
@@ -225,6 +220,15 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
             <History size={15} />
             History
             <ChevronDown size={14} style={{ transform: showHistory ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}/>
+          </button>
+          
+          <button 
+            className="btn-primary flex items-center gap-2" 
+            onClick={handleAddSection}
+            style={{ background: 'transparent', border: '1px solid var(--accent-primary)', color: 'var(--accent-primary)', fontSize: '0.8125rem' }}
+          >
+            <FolderPlus size={15} />
+            Add Section
           </button>
 
           {files.length > 0 && (
@@ -341,7 +345,7 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
         ) : (
           <SortableContext items={files.map(f => f.id)} strategy={verticalListSortingStrategy}>
             {files.map((file, index) => (
-              <SortableMergedItem key={file.id} file={file} index={index} onRemove={handleRemove} />
+              <SortableMergedItem key={file.id} file={file} index={index} onRemove={handleRemove} onTitleChange={handleTitleChange} />
             ))}
           </SortableContext>
         )}
@@ -352,23 +356,24 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
         <div style={{ marginTop: '1rem' }}>
           <button 
             className="btn-merge-pdf"
-            onClick={handleMergePdf}
-            disabled={isMerging}
+            onClick={handleOpenMergeWizard}
           >
-            {isMerging ? (
-              <>
-                <Loader2 size={18} className="spin-icon" />
-                <span>{mergeProgress}</span>
-              </>
-            ) : (
-              <>
-                <Combine size={18} />
-                <span>Merge PDFs &amp; Download</span>
-              </>
-            )}
+            <Combine size={18} />
+            <span>Merge PDFs &amp; Download</span>
           </button>
         </div>
       )}
+
+      {/* Merge Wizard Modal */}
+      <MergeWizardModal
+        isOpen={isMergeWizardOpen}
+        onClose={() => setIsMergeWizardOpen(false)}
+        files={files}
+        metadata={metadata}
+        indexOffset={indexOffset}
+        mergeHistory={mergeHistory}
+        setMergeHistory={setMergeHistory}
+      />
     </div>
   );
 };

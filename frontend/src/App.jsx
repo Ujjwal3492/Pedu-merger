@@ -153,10 +153,21 @@ function App() {
   };
 
   const handleAddAllToMerge = (folderFiles) => {
+    if (!folderFiles || folderFiles.length === 0) return;
+    const folderName = folderFiles[0].folder;
+
     setMergedFiles(prev => {
       const existing = new Set(prev.map(f => f.id));
       const newOnes = folderFiles.filter(f => !existing.has(f.id));
-      return [...prev, ...newOnes];
+      if (newOnes.length === 0) return prev;
+
+      const newSection = {
+        id: crypto.randomUUID(),
+        isSectionDivider: true,
+        title: folderName || 'New Section'
+      };
+
+      return [...prev, newSection, ...newOnes];
     });
   };
 
@@ -244,6 +255,8 @@ function App() {
               sourceFiles={sourceFiles} 
               mergeHistory={mergeHistory}
               setMergeHistory={setMergeHistory}
+              metadata={metadata}
+              indexOffset={indexOffset}
             />
           </div>
         </div>

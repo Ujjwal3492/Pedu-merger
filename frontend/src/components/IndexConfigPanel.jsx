@@ -1,30 +1,8 @@
-import React, { useState } from 'react';
-import { FileSpreadsheet, Eye, Download, Settings } from 'lucide-react';
-import { loadTemplate, populateTemplate, exportWorkbook } from '../services/indexTemplateService';
+import React from 'react';
+import { FileSpreadsheet, Eye } from 'lucide-react';
 import { calculatePageRanges } from '../services/pdfService';
 
 export const IndexConfigPanel = ({ metadata, setMetadata, indexOffset, setIndexOffset, onPreviewIndex, mergedFiles }) => {
-  const [isGenerating, setIsGenerating] = useState(false);
-
-  const handleDownload = async () => {
-    if (mergedFiles.length === 0) {
-      alert("Please add some PDF files first!");
-      return;
-    }
-    
-    setIsGenerating(true);
-    try {
-      const rows = await calculatePageRanges(mergedFiles, indexOffset);
-      const workbook = await loadTemplate();
-      populateTemplate(workbook, metadata, rows);
-      await exportWorkbook(workbook, 'Standardized_Index.xlsx');
-    } catch (err) {
-      console.error(err);
-      alert('Failed to generate template: ' + err.message);
-    } finally {
-      setIsGenerating(false);
-    }
-  };
 
   const updateMetadata = (field, value) => {
     setMetadata(prev => ({ ...prev, [field]: value }));
@@ -96,20 +74,12 @@ export const IndexConfigPanel = ({ metadata, setMetadata, indexOffset, setIndexO
       <div className="flex gap-3 justify-end mt-4 pt-4" style={{ borderTop: '1px solid var(--border-light)' }}>
         <button 
           onClick={onPreviewIndex} 
-          className="btn-secondary flex items-center gap-2" 
+          className="btn-primary flex items-center gap-2" 
           style={{ fontSize: '0.8125rem' }}
+          disabled={mergedFiles.length === 0}
         >
           <Eye size={14} />
           Preview Populated Data
-        </button>
-        <button 
-          onClick={handleDownload} 
-          disabled={isGenerating || mergedFiles.length === 0}
-          className="btn-primary flex items-center gap-2" 
-          style={{ fontSize: '0.8125rem' }}
-        >
-          <Download size={14} />
-          {isGenerating ? 'Generating...' : 'Download Filled Template'}
         </button>
       </div>
     </div>

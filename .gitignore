@@ -27,6 +27,8 @@ dist-ssr
 # Cloudflare Workers
 .wrangler/
 worker/.wrangler/
+.dev.vars
+worker/.dev.vars
 
 # IDE Data
 .gemini/
