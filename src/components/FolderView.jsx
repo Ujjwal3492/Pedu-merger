@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { 
-  Folder, FolderOpen, FileText, GripVertical, Trash2, 
-  ChevronDown, ChevronRight, PlusCircle, FolderPlus 
+import {
+  Folder, FolderOpen, FileText, GripVertical, Trash2,
+  ChevronDown, ChevronRight, PlusCircle, FolderPlus, Inbox
 } from 'lucide-react';
 
 const DraggableFile = ({ file }) => {
@@ -18,21 +18,11 @@ const DraggableFile = ({ file }) => {
   } : undefined;
 
   return (
-    <div 
-      ref={setNodeRef} 
-      style={style} 
-      {...attributes} 
-      {...listeners}
-      className="file-item glass-card"
-    >
+    <div ref={setNodeRef} style={style} {...attributes} {...listeners} className="source-file-row">
       <GripVertical className="file-item-icon" size={16} />
       <FileText size={18} className="text-subtle" />
-      <span className="font-medium" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {file.name}
-      </span>
-      {file.serial !== Infinity && (
-        <span className="badge">#{file.serial}</span>
-      )}
+      <span className="source-file-name">{file.name}</span>
+      {file.serial !== Infinity && <span className="badge">#{file.serial}</span>}
     </div>
   );
 };
@@ -41,33 +31,26 @@ const FolderGroup = ({ folderName, folderFiles, onRemoveFolder, onAddAllToMerge 
   const [isExpanded, setIsExpanded] = useState(true);
 
   return (
-    <div className="folder-group glass-card">
-      {/* Folder header */}
+    <div className="folder-group">
       <div className="folder-header" onClick={() => setIsExpanded(!isExpanded)}>
-        <button className="btn-icon folder-chevron">
+        <button className="btn-icon folder-chevron" type="button">
           {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </button>
-        {isExpanded ? (
-          <FolderOpen size={20} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-        ) : (
-          <Folder size={20} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-        )}
-        <h3 className="font-semibold" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {folderName}
-        </h3>
-        <span className="badge">{folderFiles.length} file{folderFiles.length !== 1 ? 's' : ''}</span>
-        
-        {/* Action buttons — stop propagation so clicking them doesn't toggle collapse */}
-        <button 
-          className="btn-icon" 
+        {isExpanded ? <FolderOpen size={20} /> : <Folder size={20} />}
+        <h3>{folderName}</h3>
+        <span className="badge">{folderFiles.length}</span>
+        <button
+          className="btn-icon"
+          type="button"
           title="Add all to merged"
           onClick={(e) => { e.stopPropagation(); onAddAllToMerge(folderFiles); }}
           style={{ color: 'var(--success)' }}
         >
           <PlusCircle size={16} />
         </button>
-        <button 
-          className="btn-icon" 
+        <button
+          className="btn-icon"
+          type="button"
           title="Remove folder"
           onClick={(e) => { e.stopPropagation(); onRemoveFolder(folderName); }}
           style={{ color: 'var(--danger)' }}
@@ -76,12 +59,9 @@ const FolderGroup = ({ folderName, folderFiles, onRemoveFolder, onAddAllToMerge 
         </button>
       </div>
 
-      {/* File list */}
       {isExpanded && (
         <div className="folder-files-list">
-          {folderFiles.map(file => (
-            <DraggableFile key={file.id} file={file} />
-          ))}
+          {folderFiles.map(file => <DraggableFile key={file.id} file={file} />)}
         </div>
       )}
     </div>
@@ -89,9 +69,7 @@ const FolderGroup = ({ folderName, folderFiles, onRemoveFolder, onAddAllToMerge 
 };
 
 export const FolderView = ({ files, onRemoveFolder, onAddAllToMerge, onFilesSelected }) => {
-  const fileInputRef = React.useRef(null);
-
-  // Group files by folder
+  const fileInputRef = useRef(null);
   const groupedFiles = files.reduce((acc, file) => {
     if (!acc[file.folder]) acc[file.folder] = [];
     acc[file.folder].push(file);
@@ -101,63 +79,46 @@ export const FolderView = ({ files, onRemoveFolder, onAddAllToMerge, onFilesSele
   const folderCount = Object.keys(groupedFiles).length;
   const totalFiles = files.length;
 
-  const handleBrowseClick = () => {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
-    }
-  };
-
   const handleFileChange = (e) => {
-    if (e.target.files && e.target.files.length > 0) {
-      onFilesSelected(e.target.files);
-    }
-    // Reset input so the same folder can be selected again if needed
+    if (e.target.files && e.target.files.length > 0) onFilesSelected(e.target.files);
     e.target.value = null;
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-      {/* Hidden universal directory picker */}
-      <input 
-        type="file" 
-        ref={fileInputRef} 
-        style={{ display: 'none' }} 
-        webkitdirectory="true" 
-        directory="true" 
-        multiple 
+    <div className="folder-view">
+      <input
+        type="file"
+        ref={fileInputRef}
+        style={{ display: 'none' }}
+        webkitdirectory="true"
+        directory="true"
+        multiple
         onChange={handleFileChange}
       />
 
-      {/* Stats bar + browse button */}
       <div className="folder-toolbar">
-        <div className="flex items-center gap-2">
-          {folderCount > 0 && (
-            <span className="text-subtle" style={{ fontSize: '0.8125rem' }}>
-              {folderCount} folder{folderCount !== 1 ? 's' : ''} · {totalFiles} files
-            </span>
-          )}
+        <div className="folder-stats">
+          <span>{folderCount} folder{folderCount !== 1 ? 's' : ''}</span>
+          <span>{totalFiles} file{totalFiles !== 1 ? 's' : ''}</span>
         </div>
-        <button className="btn-browse" onClick={handleBrowseClick}>
+        <button className="btn-browse" type="button" onClick={() => fileInputRef.current?.click()}>
           <FolderPlus size={16} />
           <span>Browse Folder</span>
         </button>
       </div>
 
-      {/* Folder list or empty state */}
       {folderCount === 0 ? (
         <div className="folder-empty-state">
-          <Folder size={48} style={{ marginBottom: '1rem', opacity: 0.3 }} />
+          <Inbox size={42} />
           <p className="font-medium" style={{ fontSize: '1.0625rem', marginBottom: '0.25rem' }}>No folders added yet</p>
-          <p className="text-subtle" style={{ fontSize: '0.875rem' }}>
-            Drag & drop folders here or click <strong>Browse Folder</strong>
-          </p>
+          <p className="text-subtle" style={{ fontSize: '0.875rem' }}>Drop folders anywhere on this page or use Browse Folder.</p>
         </div>
       ) : (
         <div className="folder-list">
           {Object.entries(groupedFiles).map(([folderName, folderFiles]) => (
-            <FolderGroup 
-              key={folderName} 
-              folderName={folderName} 
+            <FolderGroup
+              key={folderName}
+              folderName={folderName}
               folderFiles={folderFiles}
               onRemoveFolder={onRemoveFolder}
               onAddAllToMerge={onAddAllToMerge}

@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
-import { 
-  DndContext, 
-  DragOverlay, 
-  closestCorners, 
-  KeyboardSensor, 
-  PointerSensor, 
-  useSensor, 
-  useSensors 
+import {
+  DndContext,
+  DragOverlay,
+  closestCorners,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors
 } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { get, set } from 'idb-keyval';
@@ -15,7 +15,7 @@ import { FolderView } from './components/FolderView';
 import { MergeBoard } from './components/MergeBoard';
 import { Dashboard } from './components/Dashboard';
 import { RestructureBoard } from './components/RestructureBoard';
-import { UploadCloud, ArrowLeft } from 'lucide-react';
+import { UploadCloud, ArrowLeft, FolderOpen, Layers } from 'lucide-react';
 import { Routes, Route, Link } from 'react-router-dom';
 
 function App() {
@@ -27,22 +27,17 @@ function App() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 5 },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  // Load state from IndexedDB on mount
   useEffect(() => {
     const loadState = async () => {
       try {
         const storedSource = await get('sourceFiles');
         const storedMerged = await get('mergedFiles');
         const storedHistory = await get('mergeHistory');
-        
+
         if (storedSource) setSourceFiles(storedSource);
         if (storedMerged) setMergedFiles(storedMerged);
         if (storedHistory) setMergeHistory(storedHistory);
@@ -52,13 +47,13 @@ function App() {
         setIsLoaded(true);
       }
     };
+
     loadState();
   }, []);
 
-  // Save state to IndexedDB on changes
   useEffect(() => {
     if (!isLoaded) return;
-    
+
     const saveState = async () => {
       try {
         await set('sourceFiles', sourceFiles);
@@ -68,13 +63,11 @@ function App() {
         console.error('Failed to save state to IndexedDB', err);
       }
     };
-    
-    // Debounce the save slightly
+
     const timeoutId = setTimeout(saveState, 500);
     return () => clearTimeout(timeoutId);
   }, [sourceFiles, mergedFiles, mergeHistory, isLoaded]);
 
-  // Handle native file dropping to load folders
   useEffect(() => {
     const handleDragOver = (e) => {
       e.preventDefault();
@@ -93,7 +86,7 @@ function App() {
     const handleDrop = async (e) => {
       e.preventDefault();
       setIsDraggingOverApp(false);
-      
+
       if (e.dataTransfer && e.dataTransfer.items) {
         const files = await handleDataTransfer(e.dataTransfer);
         if (files.length > 0) {
@@ -116,7 +109,6 @@ function App() {
     };
   }, []);
 
-  // Process files selected via the webkitdirectory hidden input
   const handleFilesSelected = (fileList) => {
     const files = handleFileInput(fileList);
     if (files.length > 0) {
@@ -161,7 +153,7 @@ function App() {
 
     if (source === 'merged' && over.data.current?.source === 'merged') {
       if (active.id !== over.id) {
-        setMergedFiles((items) => {
+        setMergedFiles(items => {
           const oldIndex = items.findIndex(item => item.id === active.id);
           const newIndex = items.findIndex(item => item.id === over.id);
           return arrayMove(items, oldIndex, newIndex);
@@ -170,36 +162,34 @@ function App() {
     }
   };
 
-  if (!isLoaded) {
-    return null; // Don't render until state is loaded from IndexedDB
-  }
+  if (!isLoaded) return null;
 
   return (
     <>
-      <div
-        className={`drop-overlay ${isDraggingOverApp ? 'active' : ''}`}
-        style={{ display: isDraggingOverApp ? 'flex' : 'none' }}
-      >
+      <div className={`drop-overlay ${isDraggingOverApp ? 'active' : ''}`} style={{ display: isDraggingOverApp ? 'flex' : 'none' }}>
         <UploadCloud size={64} style={{ color: 'var(--accent-primary)', marginBottom: '1rem' }} />
-        <h2 className="font-bold" style={{ fontSize: '1.5rem' }}>
-          <span className="text-gradient">Drop Folders Here</span>
-        </h2>
-        <p className="text-subtle" style={{ marginTop: '0.5rem' }}>
-          Drop one or multiple folders — files will be categorized automatically
-        </p>
+        <h2 className="font-bold" style={{ fontSize: '1.5rem' }}>Drop Folders Here</h2>
+        <p className="text-subtle" style={{ marginTop: '0.5rem' }}>Drop one or multiple folders and files will be categorized automatically.</p>
       </div>
 
       <Routes>
         <Route path="/" element={<Dashboard />} />
+
         <Route path="/merge" element={
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100%' }}>
-            <Link 
-              to="/"
-              className="btn-back-red" 
-            >
-              <ArrowLeft size={18} />
-              Back
-            </Link>
+          <div className="workspace-shell">
+            <header className="workspace-topbar">
+              <Link to="/" className="btn-back-red">
+                <ArrowLeft size={18} />
+                Back
+              </Link>
+              <div className="workspace-title">
+                <FolderOpen size={20} />
+                <div>
+                  <h1>Merge PDF</h1>
+                  <p>Load folders, arrange PDFs, then export one file.</p>
+                </div>
+              </div>
+            </header>
 
             <DndContext
               sensors={sensors}
@@ -207,23 +197,26 @@ function App() {
               onDragStart={handleDragStart}
               onDragEnd={handleDragEnd}
             >
-              <div className="dashboard-layout" style={{ height: 'calc(100vh - 100px)' }}>
-                <div className="glass-panel p-6" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                  <h1 className="font-bold" style={{ fontSize: '1.5rem', marginBottom: '1rem' }}>
-                    <span className="text-gradient">Source Folders</span>
-                  </h1>
-                  <FolderView 
-                    files={sourceFiles} 
+              <div className="merge-workspace-layout">
+                <section className="source-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <h2>Source Folders</h2>
+                      <p>Browse or drop folders, then drag files into the output list.</p>
+                    </div>
+                  </div>
+                  <FolderView
+                    files={sourceFiles}
                     onRemoveFolder={handleRemoveFolder}
                     onAddAllToMerge={handleAddAllToMerge}
                     onFilesSelected={handleFilesSelected}
                   />
-                </div>
+                </section>
 
-                <MergeBoard 
-                  files={mergedFiles} 
-                  setFiles={setMergedFiles} 
-                  sourceFiles={sourceFiles} 
+                <MergeBoard
+                  files={mergedFiles}
+                  setFiles={setMergedFiles}
+                  sourceFiles={sourceFiles}
                   mergeHistory={mergeHistory}
                   setMergeHistory={setMergeHistory}
                 />
@@ -231,24 +224,30 @@ function App() {
 
               <DragOverlay>
                 {activeDragItem ? (
-                  <div className="file-item glass-card" style={{ opacity: 0.85, transform: 'scale(1.03)' }}>
-                    <span className="font-medium">{activeDragItem.name}</span>
+                  <div className="drag-preview-chip">
+                    <span>{activeDragItem.name}</span>
                   </div>
                 ) : null}
               </DragOverlay>
             </DndContext>
           </div>
         } />
-        
+
         <Route path="/restructure" element={
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100%' }}>
-            <Link 
-              to="/"
-              className="btn-back-red" 
-            >
-              <ArrowLeft size={18} />
-              Back
-            </Link>
+          <div className="workspace-shell restructure-route-shell">
+            <header className="workspace-topbar">
+              <Link to="/" className="btn-back-red">
+                <ArrowLeft size={18} />
+                Back
+              </Link>
+              <div className="workspace-title">
+                <Layers size={20} />
+                <div>
+                  <h1>Restructure PDF</h1>
+                  <p>Use the visual page board to reorder and inject pages.</p>
+                </div>
+              </div>
+            </header>
             <RestructureBoard />
           </div>
         } />

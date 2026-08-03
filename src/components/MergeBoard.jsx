@@ -22,7 +22,7 @@ const SortableMergedItem = ({ file, index, onRemove }) => {
   };
 
   return (
-    <div ref={setNodeRef} style={combinedStyle} className="file-item glass-card">
+    <div ref={setNodeRef} style={combinedStyle} className="merged-file-row">
       <span className="serial-index">{index + 1}</span>
       <div {...attributes} {...listeners} style={{ display: 'flex', alignItems: 'center', cursor: 'grab', padding: '0.25rem' }}>
         <GripVertical className="file-item-icon" size={16} />
@@ -204,23 +204,18 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
     : 'transparent';
 
   return (
-    <div className="merged-board glass-panel p-6">
-      {/* Header */}
-      <div className="flex justify-between items-center" style={{ marginBottom: '1rem', position: 'relative' }}>
+    <div className="merged-board output-panel">
+      <div className="merge-panel-header">
         <div>
-          <h2 className="font-bold" style={{ fontSize: '1.5rem' }}>
-            <span className="text-gradient">Merged Output</span>
-          </h2>
-          <p className="text-subtle" style={{ fontSize: '0.875rem', marginTop: '0.25rem' }}>
-            {files.length} file{files.length !== 1 ? 's' : ''} ready
-          </p>
+          <h2>Merged Output</h2>
+          <p>{files.length} file{files.length !== 1 ? 's' : ''} ready</p>
         </div>
         
-        <div className="flex gap-2" style={{ flexWrap: 'wrap', justifyContent: 'flex-end', position: 'relative' }}>
+        <div className="merge-actions">
           <button 
-            className="btn-primary flex items-center gap-2" 
+            className="btn-secondary" 
             onClick={() => setShowHistory(!showHistory)} 
-            style={{ background: showHistory ? 'rgba(255,255,255,0.1)' : 'transparent', border: '1px solid var(--border-light)', fontSize: '0.8125rem' }}
+            style={{ background: showHistory ? 'rgba(255,255,255,0.08)' : undefined }}
           >
             <History size={15} />
             History
@@ -229,9 +224,8 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
 
           {files.length > 0 && (
             <button 
-              className="btn-primary" 
-              onClick={handleClear} 
-              style={{ background: 'transparent', border: '1px solid var(--danger)', color: 'var(--danger)', fontSize: '0.8125rem' }}
+              className="btn-danger-outline"
+              onClick={handleClear}
             >
               Clear
             </button>
@@ -270,7 +264,7 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
 
       {/* File Name Search Input */}
       <form onSubmit={handleSearchSubmit} className="serial-input-wrapper">
-        <div className="serial-input-container">
+        <div className="serial-input-container merge-search-box">
           <Search size={18} className="serial-input-icon" />
           <input
             ref={inputRef}
@@ -336,7 +330,7 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
         {files.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-subtle" style={{ padding: '3rem 1rem', textAlign: 'center' }}>
             <Combine size={40} style={{ opacity: 0.3, marginBottom: '0.75rem' }} />
-            <p style={{ fontSize: '0.9375rem' }}>Drag files here or type a file name above</p>
+            <p style={{ fontSize: '0.9375rem' }}>Drag files here or search by file name above</p>
           </div>
         ) : (
           <SortableContext items={files.map(f => f.id)} strategy={verticalListSortingStrategy}>

@@ -1,49 +1,71 @@
-import { Combine, Layers } from 'lucide-react';
+import { ArrowRight, Combine, Layers, FileStack, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+
+const tools = [
+  {
+    title: 'Merge PDF',
+    description: 'Collect PDFs from folders, arrange the output order, restore previous runs, and export one combined document.',
+    path: '/merge',
+    icon: Combine,
+    tone: 'blue',
+    meta: 'Folder based workflow'
+  },
+  {
+    title: 'Restructure PDF',
+    description: 'Open a base PDF, reorder pages, inject other PDFs, preview pages, and download the rebuilt file.',
+    path: '/restructure',
+    icon: Layers,
+    tone: 'violet',
+    meta: 'Visual page board'
+  }
+];
 
 export const Dashboard = () => {
   const navigate = useNavigate();
 
   return (
-    <div className="dashboard-container">
-      <div className="dashboard-header text-center" style={{ marginBottom: '3rem' }}>
-        <h1 className="font-bold" style={{ fontSize: '2.5rem', marginBottom: '0.5rem' }}>
-          <span className="text-gradient">Surya PDF Tools</span>
-        </h1>
-        <p className="text-subtle" style={{ fontSize: '1.1rem' }}>
-          Select a tool to begin
-        </p>
-      </div>
+    <main className="home-shell">
+      <section className="home-header">
+        <div>
+          <span className="app-kicker">Surya PDF Tools</span>
+          <h1>Choose a workspace</h1>
+          <p>Fast PDF operations with drag-and-drop ordering, visual previews, and local browser processing.</p>
+        </div>
+        <div className="home-status" aria-label="Processing status">
+          <ShieldCheck size={18} />
+          <span>Runs locally in your browser</span>
+        </div>
+      </section>
 
-      <div className="dashboard-grid">
-        {/* Merge PDF Card */}
-        <button 
-          className="dashboard-card glass-panel"
-          onClick={() => navigate('/merge')}
-        >
-          <div className="card-icon-wrapper" style={{ background: 'rgba(59, 130, 246, 0.1)', color: 'var(--accent-primary)' }}>
-            <Combine size={40} />
-          </div>
-          <h2 className="font-bold" style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Merge PDF</h2>
-          <p className="text-subtle text-left">
-            Combine multiple PDF files, organize them into folders, and automatically generate a beautifully formatted Excel index.
-          </p>
-        </button>
+      <section className="tool-grid">
+        {tools.map(({ title, description, path, icon: Icon, tone, meta }) => (
+          <button
+            key={path}
+            type="button"
+            className={`tool-card tool-card-${tone}`}
+            onClick={() => navigate(path)}
+          >
+            <span className="tool-icon">
+              <Icon size={26} />
+            </span>
+            <span className="tool-content">
+              <span className="tool-meta">{meta}</span>
+              <span className="tool-title">{title}</span>
+              <span className="tool-description">{description}</span>
+            </span>
+            <span className="tool-action" aria-hidden="true">
+              <ArrowRight size={20} />
+            </span>
+          </button>
+        ))}
+      </section>
 
-        {/* Restructure PDF Card */}
-        <button 
-          className="dashboard-card glass-panel"
-          onClick={() => navigate('/restructure')}
-        >
-          <div className="card-icon-wrapper" style={{ background: 'rgba(139, 92, 246, 0.1)', color: '#8b5cf6' }}>
-            <Layers size={40} />
-          </div>
-          <h2 className="font-bold" style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Restructure PDF</h2>
-          <p className="text-subtle text-left">
-            Split, extract, reorder, or manipulate pages within your PDF documents using an advanced interactive visual board.
-          </p>
-        </button>
-      </div>
-    </div>
+      <section className="home-footer-strip">
+        <div>
+          <FileStack size={18} />
+          <span>Drop folders on the merge workspace, or add PDFs inside the restructure board.</span>
+        </div>
+      </section>
+    </main>
   );
 };
