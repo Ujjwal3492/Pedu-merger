@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { 
   DndContext, 
   DragOverlay, 
@@ -34,6 +34,29 @@ const SortableItem = ({ item, onPreview }) => {
     data: item
   });
 
+  const [isInView, setIsInView] = useState(false);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsInView(entry.isIntersecting);
+      },
+      { rootMargin: '300px' }
+    );
+
+    if (containerRef.current) {
+      observer.observe(containerRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, []);
+
+  const setRefs = (node) => {
+    setNodeRef(node);
+    containerRef.current = node;
+  };
+
   const sourceStyle = item.sourceColor ? { '--source-color': item.sourceColor } : {};
   const style = {
     ...sourceStyle,
@@ -46,7 +69,7 @@ const SortableItem = ({ item, onPreview }) => {
   if (item.type === 'preparedPdf') {
     return (
       <div 
-        ref={setNodeRef} 
+        ref={setRefs} 
         {...attributes} 
         {...listeners} 
         className="glass-card restructure-page-card" 
@@ -54,9 +77,13 @@ const SortableItem = ({ item, onPreview }) => {
         style={{ ...style, height: '180px', width: '130px', background: 'rgba(59, 130, 246, 0.05)', border: '2px dashed var(--source-color, var(--accent-primary))' }}
       >
         <div className="restructure-page-thumbnail">
-          <Document file={item.previewUrl}>
-            <Page pageNumber={1} width={110} renderTextLayer={false} renderAnnotationLayer={false} />
-          </Document>
+          {isInView ? (
+            <Document file={item.previewUrl}>
+              <Page pageNumber={1} width={110} renderTextLayer={false} renderAnnotationLayer={false} />
+            </Document>
+          ) : (
+            <div style={{ width: 110, height: 155, background: 'rgba(0,0,0,0.05)' }}></div>
+          )}
           <div className="restructure-page-overlay"></div>
         </div>
         <span className="restructure-page-title font-bold" title={item.filename}>
@@ -72,7 +99,7 @@ const SortableItem = ({ item, onPreview }) => {
 
   return (
     <div 
-      ref={setNodeRef} 
+      ref={setRefs} 
       {...attributes} 
       {...listeners} 
       onClick={() => onPreview(item)}
@@ -81,9 +108,13 @@ const SortableItem = ({ item, onPreview }) => {
       style={{ ...style, height: '180px', width: '130px', background: item.parentPdf === 'Base PDF' ? undefined : 'rgba(59, 130, 246, 0.05)', border: item.parentPdf === 'Base PDF' ? undefined : '2px dashed var(--source-color, var(--accent-primary))' }}
     >
       <div className="restructure-page-thumbnail">
-        <Document file={item.previewUrl}>
-          <Page pageNumber={item.originalPageNumber} width={110} renderTextLayer={false} renderAnnotationLayer={false} />
-        </Document>
+        {isInView ? (
+          <Document file={item.previewUrl}>
+            <Page pageNumber={item.originalPageNumber} width={110} renderTextLayer={false} renderAnnotationLayer={false} />
+          </Document>
+        ) : (
+          <div style={{ width: 110, height: 155, background: 'rgba(0,0,0,0.05)' }}></div>
+        )}
 
         {/* Translucent Overlay */}
         <div className="restructure-page-overlay"></div>
@@ -215,7 +246,6 @@ export const RestructureBoard = () => {
       originalPageNumber: index + 1,
       parentPdf: preparedPdf.filename,
       fileObject: preparedPdf.file,
-      fileBytes: preparedPdf.fileBytes,
       previewUrl: preparedPdf.previewUrl,
       sourceNumber: preparedPdf.sourceNumber,
       sourceColor: preparedPdf.sourceColor
@@ -233,10 +263,9 @@ export const RestructureBoard = () => {
     
     setIsLoading(true);
     try {
-      const buffer = await file.arrayBuffer();
       const previewUrl = URL.createObjectURL(file);
-      const pdfDoc = await PDFDocument.load(buffer.slice(0));
-      const pageCount = pdfDoc.getPageCount();
+      const pdf = await pdfjs.getDocument(previewUrl).promise;
+      const pageCount = pdf.numPages;
       
       const sourcePdfId = createId('base');
       const pages = [];
@@ -248,7 +277,6 @@ export const RestructureBoard = () => {
           originalPageNumber: i,
           parentPdf: 'Base PDF',
           fileObject: file,
-          fileBytes: buffer,
           previewUrl
         });
       }
@@ -279,10 +307,12 @@ export const RestructureBoard = () => {
     try {
       const newPdfs = [];
       for (const file of validFiles) {
-        const buffer = await file.arrayBuffer();
+        // Yield to the event loop
+        await new Promise(resolve => setTimeout(resolve, 10));
+
         const previewUrl = URL.createObjectURL(file);
-        const pdfDoc = await PDFDocument.load(buffer.slice(0));
-        const pageCount = pdfDoc.getPageCount();
+        const pdf = await pdfjs.getDocument(previewUrl).promise;
+        const pageCount = pdf.numPages;
         
         const sourceNumber = nextSourceNumberRef.current;
         nextSourceNumberRef.current += 1;
@@ -292,7 +322,6 @@ export const RestructureBoard = () => {
           id: createId('prep'),
           type: 'preparedPdf',
           file: file,
-          fileBytes: buffer,
           previewUrl,
           sourceNumber,
           sourceColor,
@@ -342,6 +371,7 @@ export const RestructureBoard = () => {
     const activeContainer = findContainer(active.id);
     const overContainer = findContainer(over.id);
     
+    // We only care if we cross containers or sort within pages
     if (!activeContainer || !overContainer || activeContainer === overContainer) return;
 
     const originalItem = activeDragRef.current?.item;
@@ -403,22 +433,18 @@ export const RestructureBoard = () => {
     setActiveId(null);
     activeDragRef.current = null;
     
-    if (!over) {
-       if (originalItem?.type === 'preparedPdf') {
-          setPages(prev => prev.filter(p => p.id !== originalItem.id));
-          setPreparationPdfs(prev => {
-             if (prev.find(p => p.id === originalItem.id)) return prev;
-             return [...prev, originalItem];
-          });
-       }
-       return;
-    }
-    
-    const activeContainer = findContainer(active.id);
-    const overContainer = findContainer(over.id);
+    if (!originalItem) return;
 
-    if (originalItem?.type === 'preparedPdf') {
-      if (overContainer === 'pages' || over.id === 'pages') {
+    const activeContainer = findContainer(active.id);
+    const overContainer = over ? findContainer(over.id) : null;
+
+    if (originalItem.type === 'preparedPdf') {
+      // If dropped explicitly back on the left side, revert it
+      if (overContainer === 'left') {
+        setPages(prev => prev.filter(p => p.id !== originalItem.id));
+        setPreparationPdfs(prev => prev.some(p => p.id === originalItem.id) ? prev : [...prev, originalItem]);
+      } else {
+        // If dropped ANYWHERE else (even if they missed the dropzone), assume they want to insert it
         setIsLoading(true);
         try {
           const newPages = createPageItemsFromPreparedPdf(originalItem);
@@ -426,13 +452,19 @@ export const RestructureBoard = () => {
           setPages(prev => {
             const withoutTransient = prev.filter(p => p.id !== originalItem.id);
             const transientIndex = prev.findIndex(p => p.id === originalItem.id);
-            const overIndex = withoutTransient.findIndex(p => p.id === over.id);
+            const overIndex = over ? withoutTransient.findIndex(p => p.id === over.id) : -1;
             const fallbackIndex = transientIndex !== -1
               ? transientIndex
-              : over.id === 'pages' || overIndex === -1
+              : (over?.id === 'pages' || overIndex === -1)
                 ? withoutTransient.length
                 : overIndex;
-            const insertIndex = getVisualInsertIndex(event, originalItem.id, fallbackIndex);
+            
+            let insertIndex;
+            try {
+              insertIndex = getVisualInsertIndex(event, originalItem.id, fallbackIndex);
+            } catch (e) {
+              insertIndex = fallbackIndex;
+            }
 
             const next = [...withoutTransient];
             next.splice(Math.max(0, Math.min(insertIndex, next.length)), 0, ...newPages);
@@ -446,13 +478,12 @@ export const RestructureBoard = () => {
         } finally {
           setIsLoading(false);
         }
-      } else {
-        setPages(prev => prev.filter(p => p.id !== originalItem.id));
-        setPreparationPdfs(prev => prev.some(p => p.id === originalItem.id) ? prev : [...prev, originalItem]);
       }
       return;
     }
-    
+
+    if (!over) return;
+
     if (activeContainer === 'pages' && overContainer === 'pages' && active.id !== over.id) {
       setPages(prev => {
         const oldIndex = prev.findIndex(i => i.id === active.id);
@@ -463,6 +494,17 @@ export const RestructureBoard = () => {
         }
         return prev;
       });
+    }
+  };
+
+  const handleDragCancel = () => {
+    const originalItem = activeDragRef.current?.item;
+    setActiveId(null);
+    activeDragRef.current = null;
+    
+    if (originalItem?.type === 'preparedPdf') {
+      setPages(prev => prev.filter(p => p.id !== originalItem.id));
+      setPreparationPdfs(prev => prev.some(p => p.id === originalItem.id) ? prev : [...prev, originalItem]);
     }
   };
 
@@ -477,6 +519,9 @@ export const RestructureBoard = () => {
       const validPages = pages.filter(item => item?.type === 'page' && item.fileObject);
 
       for (const item of validPages) {
+        // Yield to the event loop
+        await new Promise(resolve => setTimeout(resolve, 10));
+        
         if (!loadedPdfs[item.sourcePdfId]) {
            const bytes = item.fileBytes ? item.fileBytes.slice(0) : await item.fileObject.arrayBuffer();
            loadedPdfs[item.sourcePdfId] = await PDFDocument.load(bytes);
@@ -554,6 +599,7 @@ export const RestructureBoard = () => {
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
     >
       <div style={{ display: 'flex', gap: '1.5rem', height: 'calc(100vh - 120px)' }}>
         

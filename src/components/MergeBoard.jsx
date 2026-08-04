@@ -139,8 +139,7 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
   const handleClear = () => {
     setFiles([]);
   };
-
-  const handleMergePdf = async () => {
+  const handleMergePdf = async () => {
     if (files.length === 0) return;
 
     const pdfFiles = files.filter(f => f.name.toLowerCase().endsWith('.pdf'));
@@ -157,11 +156,17 @@ export const MergeBoard = ({ files, setFiles, sourceFiles, mergeHistory = [], se
 
       for (let i = 0; i < pdfFiles.length; i++) {
         setMergeProgress(`Merging ${i + 1} / ${pdfFiles.length} PDFs...`);
+        // Yield to the event loop so the UI updates and the browser doesn't freeze
+        await new Promise(resolve => setTimeout(resolve, 50));
+        
         const fileBytes = await pdfFiles[i].fileObj.arrayBuffer();
         const pdf = await PDFDocument.load(fileBytes, { ignoreEncryption: true });
         const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
         copiedPages.forEach((page) => mergedPdf.addPage(page));
       }
+
+      setMergeProgress('Generating final PDF document...');
+      await new Promise(resolve => setTimeout(resolve, 50));
 
       const mergedBytes = await mergedPdf.save();
       const blob = new Blob([mergedBytes], { type: 'application/pdf' });

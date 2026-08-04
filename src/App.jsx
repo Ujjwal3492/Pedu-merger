@@ -206,7 +206,7 @@ function App() {
                     </div>
                   </div>
                   <FolderView
-                    files={sourceFiles}
+                    files={sourceFiles.filter(sf => !mergedFiles.some(mf => mf.id === sf.id))}
                     onRemoveFolder={handleRemoveFolder}
                     onAddAllToMerge={handleAddAllToMerge}
                     onFilesSelected={handleFilesSelected}
