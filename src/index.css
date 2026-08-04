@@ -751,7 +751,7 @@ body {
 
 .restructure-preview-badge {
   position: absolute;
-  top: 0.5rem;
+  bottom: 0.5rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
@@ -774,6 +774,35 @@ body {
 .restructure-page-card:hover .restructure-preview-badge {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+.delete-page-btn {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.9);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+.delete-page-btn:hover {
+  background: rgba(220, 38, 38, 1);
+  transform: scale(1.1);
+}
+
+.restructure-page-card:hover .delete-page-btn {
+  opacity: 1;
 }
 
 .restructure-page-title {

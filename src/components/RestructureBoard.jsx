@@ -18,7 +18,7 @@ import {
   sortableKeyboardCoordinates
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { UploadCloud, FilePlus, Layers, File, X, Loader2 } from 'lucide-react';
+import { UploadCloud, FilePlus, Layers, File, X, Loader2, Trash2 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
@@ -28,7 +28,7 @@ import 'react-pdf/dist/Page/TextLayer.css';
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 // Sortable Item Component
-const SortableItem = ({ item, onPreview }) => {
+const SortableItem = ({ item, onPreview, onDelete }) => {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     data: item
@@ -123,6 +123,21 @@ const SortableItem = ({ item, onPreview }) => {
         <div className="restructure-preview-badge">
           Click to Preview
         </div>
+        
+        {/* Delete Button */}
+        {onDelete && (
+          <button 
+            className="delete-page-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(item.id);
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            title="Remove page"
+          >
+            <Trash2 size={13} />
+          </button>
+        )}
       </div>
       <span className="restructure-page-title font-bold" title={`${item.parentPdf} - Pg ${item.originalPageNumber}`}>
         {item.parentPdf === 'Base PDF' ? `Page ${item.originalPageNumber}` : `${item.parentPdf} (Pg ${item.originalPageNumber})`}
@@ -218,6 +233,10 @@ export const RestructureBoard = () => {
   const [pages, setPages] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
+  
+  const handleDeletePage = (id) => {
+    setPages(prev => prev.filter(p => p.id !== id));
+  };
   
   const fileInputRef = useRef(null);
   const addPdfInputRef = useRef(null);
@@ -677,7 +696,7 @@ export const RestructureBoard = () => {
             className="restructure-pages-scroll p-6" 
           >
             {pages.map(item => (
-              <SortableItem key={item.id} item={item} onPreview={setPreviewItem} />
+              <SortableItem key={item.id} item={item} onPreview={setPreviewItem} onDelete={handleDeletePage} />
             ))}
           </DroppableContainer>
         </div>
