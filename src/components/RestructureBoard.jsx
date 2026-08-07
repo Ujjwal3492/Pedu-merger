@@ -18,8 +18,8 @@ import {
   sortableKeyboardCoordinates
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { UploadCloud, FilePlus, Layers, File, X, Loader2, Trash2 } from 'lucide-react';
-import { PDFDocument } from 'pdf-lib';
+import { UploadCloud, FilePlus, Layers, File, X, Loader2, Trash2, RotateCw } from 'lucide-react';
+import { PDFDocument, degrees } from 'pdf-lib';
 import { Document, Page, pdfjs } from 'react-pdf';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 import 'react-pdf/dist/Page/TextLayer.css';
@@ -110,7 +110,7 @@ const SortableItem = ({ item, onPreview, onDelete }) => {
       <div className="restructure-page-thumbnail">
         {isInView ? (
           <Document file={item.previewUrl}>
-            <Page pageNumber={item.originalPageNumber} width={110} renderTextLayer={false} renderAnnotationLayer={false} />
+            <Page pageNumber={item.originalPageNumber} width={110} renderTextLayer={false} renderAnnotationLayer={false} rotate={item.rotation || 0} />
           </Document>
         ) : (
           <div style={{ width: 110, height: 155, background: 'rgba(0,0,0,0.05)' }}></div>
@@ -164,7 +164,7 @@ const DroppableContainer = ({ id, items, strategy, className, style, children })
 };
 
 // Full Size Preview Modal Component
-const PagePreviewModal = ({ item, onClose }) => {
+const PagePreviewModal = ({ item, onClose, onRotate }) => {
   if (!item) return null;
 
   return (
@@ -210,6 +210,44 @@ const PagePreviewModal = ({ item, onClose }) => {
         >
           <X size={20} />
         </button>
+        {item.type === 'page' && (
+          <button 
+            style={{
+              position: 'absolute',
+              bottom: '2rem',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              backgroundColor: 'var(--accent-primary, #8b5cf6)',
+              backgroundImage: 'linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%)',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '24px',
+              padding: '0.75rem 1.5rem',
+              cursor: 'pointer',
+              zIndex: 10,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              boxShadow: '0 10px 25px -5px rgba(139, 92, 246, 0.5)',
+              fontWeight: 'bold',
+              transition: 'transform 0.2s, box-shadow 0.2s'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'translateX(-50%) scale(1.05)';
+              e.currentTarget.style.boxShadow = '0 15px 30px -5px rgba(139, 92, 246, 0.6)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'translateX(-50%) scale(1)';
+              e.currentTarget.style.boxShadow = '0 10px 25px -5px rgba(139, 92, 246, 0.5)';
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRotate(item.id);
+            }}
+          >
+            <RotateCw size={20} /> Rotate
+          </button>
+        )}
         <Document 
           file={item.previewUrl} 
           loading={
@@ -219,7 +257,7 @@ const PagePreviewModal = ({ item, onClose }) => {
             </div>
           }
         >
-          <Page pageNumber={item.originalPageNumber} width={window.innerWidth * 0.6} />
+          <Page pageNumber={item.originalPageNumber} width={window.innerWidth * 0.6} rotate={item.rotation || 0} />
         </Document>
       </div>
     </div>
@@ -234,6 +272,17 @@ export const RestructureBoard = () => {
   const [activeId, setActiveId] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
   
+  const handleRotatePage = (id) => {
+    setPages(prev => prev.map(p => {
+      if (p.id === id) {
+        const updated = { ...p, rotation: ((p.rotation || 0) + 90) % 360 };
+        setPreviewItem(currentPreview => currentPreview?.id === id ? updated : currentPreview);
+        return updated;
+      }
+      return p;
+    }));
+  };
+
   const handleDeletePage = (id) => {
     setPages(prev => prev.filter(p => p.id !== id));
   };
@@ -548,6 +597,10 @@ export const RestructureBoard = () => {
         
         const sourceDoc = loadedPdfs[item.sourcePdfId];
         const [copiedPage] = await mergedPdf.copyPages(sourceDoc, [item.originalPageNumber - 1]);
+        if (item.rotation) {
+          const currentRotation = copiedPage.getRotation().angle;
+          copiedPage.setRotation(degrees((currentRotation + item.rotation) % 360));
+        }
         mergedPdf.addPage(copiedPage);
       }
       
@@ -711,7 +764,8 @@ export const RestructureBoard = () => {
       {previewItem && (
         <PagePreviewModal 
           item={previewItem} 
-          onClose={() => setPreviewItem(null)} 
+          onClose={() => setPreviewItem(null)}
+          onRotate={handleRotatePage}
         />
       )}
     </DndContext>
