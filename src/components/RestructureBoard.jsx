@@ -582,21 +582,49 @@ export const RestructureBoard = () => {
     try {
       const mergedPdf = await PDFDocument.create();
       
-      const loadedPdfs = {};
-      
       const validPages = pages.filter(item => item?.type === 'page' && item.fileObject);
 
+      // Group requested pages by source document
+      const pagesBySource = {};
       for (const item of validPages) {
-        // Yield to the event loop
-        await new Promise(resolve => setTimeout(resolve, 10));
+        if (!pagesBySource[item.sourcePdfId]) {
+          pagesBySource[item.sourcePdfId] = {
+            bytes: item.fileBytes ? item.fileBytes.slice(0) : await item.fileObject.arrayBuffer(),
+            indices: []
+          };
+        }
+        pagesBySource[item.sourcePdfId].indices.push(item.originalPageNumber - 1);
+      }
+
+      // Batch load and copy pages per source document
+      const copiedPagesQueue = {};
+      for (const sourceId in pagesBySource) {
+        // Yield to event loop to allow UI updates
+        await new Promise(resolve => setTimeout(resolve, 50));
         
-        if (!loadedPdfs[item.sourcePdfId]) {
-           const bytes = item.fileBytes ? item.fileBytes.slice(0) : await item.fileObject.arrayBuffer();
-           loadedPdfs[item.sourcePdfId] = await PDFDocument.load(bytes);
+        const sourceData = pagesBySource[sourceId];
+        const sourceDoc = await PDFDocument.load(sourceData.bytes);
+        
+        // Yield again before copying
+        await new Promise(resolve => setTimeout(resolve, 50));
+        const copiedPages = await mergedPdf.copyPages(sourceDoc, sourceData.indices);
+        copiedPagesQueue[sourceId] = copiedPages;
+      }
+
+      // Assemble the final PDF in the correct order
+      const indexTracker = {};
+      for (const item of validPages) {
+        if (indexTracker[item.sourcePdfId] === undefined) {
+          indexTracker[item.sourcePdfId] = 0;
         }
         
-        const sourceDoc = loadedPdfs[item.sourcePdfId];
-        const [copiedPage] = await mergedPdf.copyPages(sourceDoc, [item.originalPageNumber - 1]);
+        // Yield occasionally
+        if (indexTracker[item.sourcePdfId] % 50 === 0) {
+           await new Promise(resolve => setTimeout(resolve, 5));
+        }
+
+        const copiedPage = copiedPagesQueue[item.sourcePdfId][indexTracker[item.sourcePdfId]++];
+        
         if (item.rotation) {
           const currentRotation = copiedPage.getRotation().angle;
           copiedPage.setRotation(degrees((currentRotation + item.rotation) % 360));
